@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+bin/
+obj/
+.env
+.env.*
+*.log
+.vs/
+.vscode/
+.idea/
