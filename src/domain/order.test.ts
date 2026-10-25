@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   childrenOf,
+  displayLabels,
   displayNumbers,
   moveDown,
   moveStop,
@@ -53,6 +54,15 @@ describe('order', () => {
     expect(ids(childrenOf(all, 'p'))).toEqual(['c0', 'c1'])
     expect(ids(siblingsOf(all, c1))).toEqual(['c0', 'c1'])
     expect(ids(siblingsOf(all, p))).toEqual(['a', 'p'])
+  })
+  it('displayLabels 備案另編號', () => {
+    const l = [
+      mk('a', 0),
+      { ...mk('b', 1), isBackup: true },
+      mk('c', 2),
+      { ...mk('d', 3), isBackup: true },
+    ]
+    expect(displayLabels(l)).toEqual(['1', '備1', '2', '備2'])
   })
   it('displayNumbers 全備案', () => {
     expect(displayNumbers([{ ...mk('a', 0), isBackup: true }])).toEqual([null])

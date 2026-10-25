@@ -34,7 +34,7 @@ import { KindIcon } from '@/components/trip/kindIcon'
 import type { Collapsed } from '@/components/trip/useCollapsed'
 import { Button } from '@/components/ui/button'
 import { googleMapsDirectionsUrl } from '@/domain/nav'
-import { childrenOf, displayNumbers, moveDown, moveUp, renumber, topLevel } from '@/domain/order'
+import { childrenOf, displayLabels, moveDown, moveUp, renumber, topLevel } from '@/domain/order'
 import { STOP_KIND_LABEL, STOP_KIND_STYLE, type Stop } from '@/domain/types'
 
 interface Props {
@@ -59,7 +59,7 @@ export function StopList({
   collapsed: col,
 }: Props) {
   const top = topLevel(stops)
-  const numbers = displayNumbers(top)
+  const labels = displayLabels(top)
   const { isCollapsed, toggle } = col
 
   if (!top.length)
@@ -70,7 +70,7 @@ export function StopList({
       {(s, i) => {
         const kids = childrenOf(stops, s.id)
         const collapsed = isCollapsed(s.id)
-        const label = numbers[i] === null ? '備' : String(numbers[i])
+        const label = labels[i]
         return (
           <Row
             key={s.id}
@@ -234,7 +234,8 @@ function Row({
         <div
           className={[
             'flex shrink-0 items-center justify-center rounded-full font-semibold text-white',
-            small ? 'h-6 min-w-6 px-1 text-[11px]' : 'size-7 text-sm',
+            small ? 'h-6 min-w-6 px-1 text-[11px]' : 'h-7 min-w-7 px-1 text-sm',
+            backup && !small ? 'text-xs' : '',
             backup ? 'bg-gray-400' : kindStyle.circle,
           ].join(' ')}
           title={backup ? '備案' : undefined}

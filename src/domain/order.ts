@@ -29,6 +29,13 @@ export function displayNumbers(sorted: Stop[]): (number | null)[] {
   return sorted.map((s) => (s.isBackup ? null : ++n))
 }
 
+/** 顯示標籤:正式 1、2、3…;備案另編 備1、備2…(各自獨立計數) */
+export function displayLabels(sorted: Stop[]): string[] {
+  let n = 0
+  let b = 0
+  return sorted.map((s) => (s.isBackup ? `備${++b}` : String(++n)))
+}
+
 /** 把 stops 的 order 重新編成 0..n-1 */
 export function renumber(stops: Stop[]): Stop[] {
   return stops.map((s, i) => (s.order === i ? s : { ...s, order: i }))

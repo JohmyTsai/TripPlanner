@@ -2,9 +2,8 @@ import L from 'leaflet'
 import { Bookmark, BookmarkCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet'
-import { KIND_SVG_PATH } from '@/components/trip/kindIcon'
 import type { Collapsed } from '@/components/trip/useCollapsed'
-import { childrenOf, displayNumbers, topLevel } from '@/domain/order'
+import { childrenOf, displayLabels, topLevel } from '@/domain/order'
 import { STOP_KIND_LABEL, STOP_KIND_STYLE, type LatLng, type Stop } from '@/domain/types'
 
 interface Props {
@@ -16,28 +15,25 @@ interface Props {
   className?: string
 }
 
-const svgIcon = (kind: Stop['kind'], size: number) =>
-  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${KIND_SVG_PATH[kind]}</svg>`
-
 const GRAY = '#9ca3af'
 
 /**
- * 頂層 pin(28px):正式 = 分類色底 + 序號;備案 = 灰底虛線框 + 分類圖示。
+ * 頂層 pin(28px):正式 = 分類色底 + 序號;備案 = 灰底虛線框 + 「備N」。
  * hiddenKids > 0 時右上角加角標(子景點被收合)。
  */
-const parentIcon = (stop: Stop, number: number | null, hiddenKids: number) => {
+const parentIcon = (stop: Stop, label: string, hiddenKids: number) => {
   const backup = !!stop.isBackup
   const size = 28
   const bg = backup ? GRAY : STOP_KIND_STYLE[stop.kind].hex
   const border = backup ? '2px dashed #fff' : '2px solid #fff'
-  const inner = backup ? svgIcon(stop.kind, 14) : String(number)
+  const inner = backup ? `<span style="font-size:10px">${label}</span>` : label
   const badge =
     hiddenKids > 0
       ? `<div style="position:absolute;top:-6px;right:-8px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#1f2937;color:#fff;font-size:10px;line-height:16px;text-align:center;border:1.5px solid #fff">${hiddenKids}</div>`
       : ''
   return L.divIcon({
     className: '',
-    html: `<div style="position:relative;width:${size}px;height:${size}px;border-radius:50%;background:${bg};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;border:${border};box-shadow:0 1px 4px rgba(0,0,0,.4);opacity:${backup ? 0.85 : 1}">${inner}${badge}</div>`,
+    html: `<div style="position:relative;min-width:${size}px;height:${size}px;padding:0 3px;box-sizing:border-box;border-radius:${size / 2}px;white-space:nowrap;background:${bg};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;border:${border};box-shadow:0 1px 4px rgba(0,0,0,.4);opacity:${backup ? 0.85 : 1}">${inner}${badge}</div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     popupAnchor: [0, -size / 2],
@@ -135,7 +131,6 @@ const toLL = (s: Stop) => [s.lat!, s.lng!] as [number, number]
 
 interface ParentGroup {
   s: Stop
-  n: number | null
   label: string
   kids: { s: Stop; label: string }[]
   hidden: boolean
@@ -153,7 +148,7 @@ function ParentMarker({ g, onToggle }: { g: ParentGroup; onToggle: () => void })
   return (
     <Marker
       position={toLL(g.s)}
-      icon={parentIcon(g.s, g.n, g.hidden ? g.kids.length : 0)}
+      icon={parentIcon(g.s, g.label, g.hidden ? g.kids.length : 0)}
       eventHandlers={{ click: zoomToGroup }}
     >
       <Popup>
@@ -204,15 +199,14 @@ export function DayMap({ stops, fallbackCenter, collapsed, className }: Props) {
   const { show: showBackup, toggle: toggleBackup } = useShowBackup()
   const backupCount = stops.filter((s) => s.isBackup && hasPos(s)).length
   const top = topLevel(stops)
-  const numbers = displayNumbers(top)
+  const labels = displayLabels(top)
   const groups: ParentGroup[] = []
   top.forEach((s, i) => {
     if (!hasPos(s)) return
     if (s.isBackup && !showBackup) return
-    const label = numbers[i] === null ? '備' : String(numbers[i])
+    const label = labels[i]
     groups.push({
       s,
-      n: numbers[i],
       label,
       kids: childrenOf(stops, s.id).map((c, j) => ({ s: c, label: `${label}-${j + 1}` })),
       hidden: collapsed.isCollapsed(s.id),
