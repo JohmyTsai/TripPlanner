@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { DayMap } from '@/components/trip/DayMap'
 import { StopForm, type StopFormValue } from '@/components/trip/StopForm'
 import { StopList } from '@/components/trip/StopList'
+import { useCollapsed } from '@/components/trip/useCollapsed'
 import { TripForm } from '@/components/trip/TripForm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,6 +25,7 @@ export function TripPage() {
   const [editing, setEditing] = useState<Stop | undefined>()
   const [parentForNew, setParentForNew] = useState<string | undefined>()
   const [tripOpen, setTripOpen] = useState(false)
+  const collapsed = useCollapsed()
 
   useEffect(() => {
     if (days?.length && !days.some((d) => d.id === dayId)) setDayId(days[0].id)
@@ -126,6 +128,7 @@ export function TripPage() {
             </div>
             <StopList
               stops={dayStops}
+              collapsed={collapsed}
               onReorder={(s) => repo.reorderStops(s)}
               onEdit={(s) => {
                 setEditing(s)
@@ -155,6 +158,7 @@ export function TripPage() {
           <section className="lg:sticky lg:top-4 lg:self-start">
             <DayMap
               stops={dayStops}
+              collapsed={collapsed}
               fallbackCenter={trip.destination}
               className="h-64 w-full rounded-lg lg:h-[70dvh]"
             />

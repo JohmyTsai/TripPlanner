@@ -29,8 +29,9 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react'
-import { useCallback, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { KindIcon } from '@/components/trip/kindIcon'
+import type { Collapsed } from '@/components/trip/useCollapsed'
 import { Button } from '@/components/ui/button'
 import { googleMapsDirectionsUrl } from '@/domain/nav'
 import { childrenOf, displayNumbers, moveDown, moveUp, renumber, topLevel } from '@/domain/order'
@@ -44,32 +45,8 @@ interface Props {
   onDelete: (s: Stop, childCount: number) => void
   onToggleBackup: (s: Stop) => void
   onAddChild: (parent: Stop) => void
-}
-
-const COLLAPSE_KEY = 'tp.collapsed'
-
-function useCollapsed() {
-  const [set, setSet] = useState<Set<string>>(() => {
-    try {
-      return new Set(JSON.parse(localStorage.getItem(COLLAPSE_KEY) ?? '[]') as string[])
-    } catch {
-      return new Set()
-    }
-  })
-  const toggle = useCallback((id: string) => {
-    setSet((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      try {
-        localStorage.setItem(COLLAPSE_KEY, JSON.stringify([...next]))
-      } catch {
-        /* ignore */
-      }
-      return next
-    })
-  }, [])
-  return { isCollapsed: (id: string) => set.has(id), toggle }
+  /** 子景點收合狀態(與地圖共用) */
+  collapsed: Collapsed
 }
 
 export function StopList({
@@ -79,10 +56,11 @@ export function StopList({
   onDelete,
   onToggleBackup,
   onAddChild,
+  collapsed: col,
 }: Props) {
   const top = topLevel(stops)
   const numbers = displayNumbers(top)
-  const { isCollapsed, toggle } = useCollapsed()
+  const { isCollapsed, toggle } = col
 
   if (!top.length)
     return <p className="py-8 text-center text-sm text-muted-foreground">這天還沒有行程點。</p>
