@@ -88,6 +88,8 @@ export interface Stop {
   order: number
   /** 備案:不佔正式序號、地圖不連線、淡化顯示。缺值視為 false */
   isBackup?: boolean
+  /** 子景點:所屬父 Stop(同日)。只允許一層,父不可再有父。order 為同父兄弟間排序 */
+  parentId?: string
 }
 
 /** 匯出/匯入格式 */

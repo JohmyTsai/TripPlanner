@@ -33,6 +33,23 @@ describe('transfer', () => {
     const bad = buildExport(trip, days, [{ ...stops[0], dayId: 'zz' }])
     expect(() => parseImport(JSON.stringify(bad))).toThrow(/不存在/)
   })
+  it('parentId 指向不存在', () => {
+    const bad = buildExport(trip, days, [{ ...stops[0], parentId: 'zz' }])
+    expect(() => parseImport(JSON.stringify(bad))).toThrow(/父景點/)
+  })
+  it('parentId 只允許一層', () => {
+    const p = stops[0]
+    const c = { ...stops[0], id: 'c', parentId: 'p0' }
+    const g = { ...stops[0], id: 'g', parentId: 'c' }
+    const bad = buildExport(trip, days, [{ ...p, id: 'p0' }, c, g])
+    expect(() => parseImport(JSON.stringify(bad))).toThrow(/一層/)
+  })
+  it('remapIds 換 parentId', () => {
+    let n = 0
+    const c = { ...stops[0], id: 'c', parentId: 's1' }
+    const r = remapIds(buildExport(trip, days, [stops[0], c]), () => `n${++n}`)
+    expect(r.stops[1].parentId).toBe(r.stops[0].id)
+  })
   it('remapIds 保持關聯', () => {
     let n = 0
     const r = remapIds(buildExport(trip, days, stops), () => `n${++n}`)

@@ -26,11 +26,27 @@ interface Props {
   open: boolean
   onOpenChange: (o: boolean) => void
   initial?: Stop
+  /** 新增子景點時預設父層 */
+  defaultParentId?: string
+  /** 可選的父景點(同日頂層,排除自己) */
+  parentOptions: Stop[]
+  /** 正在編輯的 Stop 底下已有子景點 → 不能再變成子景點 */
+  hasChildren?: boolean
+  /** 搜尋偏向中心(Trip 目的地) */
   near?: LatLng
   onSubmit: (v: StopFormValue) => Promise<void> | void
 }
 
-export function StopForm({ open, onOpenChange, initial, near, onSubmit }: Props) {
+export function StopForm({
+  open,
+  onOpenChange,
+  initial,
+  defaultParentId,
+  parentOptions,
+  hasChildren,
+  near,
+  onSubmit,
+}: Props) {
   const [name, setName] = useState('')
   const [kind, setKind] = useState<StopKind>('sight')
   const [place, setPlace] = useState<Place | undefined>()
@@ -39,6 +55,7 @@ export function StopForm({ open, onOpenChange, initial, near, onSubmit }: Props)
   const [url, setUrl] = useState('')
   const [note, setNote] = useState('')
   const [isBackup, setBackup] = useState(false)
+  const [parentId, setParentId] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -55,29 +72,66 @@ export function StopForm({ open, onOpenChange, initial, near, onSubmit }: Props)
     setUrl(initial?.url ?? '')
     setNote(initial?.note ?? '')
     setBackup(initial?.isBackup ?? false)
-  }, [open, initial])
+    setParentId(initial?.parentId ?? defaultParentId ?? '')
+  }, [open, initial, defaultParentId])
 
   const pick = (p: Place | undefined) => {
     setPlace(p)
     if (p && !name.trim()) setName(p.name)
   }
 
+  const parent = parentOptions.find((p) => p.id === parentId)
+  const isChild = !!parentId
+  // 子景點搜尋偏向父層座標;否則偏向目的地
+  const searchNear =
+    parent && parent.lat != null && parent.lng != null ? { lat: parent.lat, lng: parent.lng } : near
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-x-hidden overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{initial ? '編輯行程點' : '新增行程點'}</DialogTitle>
+          <DialogTitle>
+            {initial ? '編輯' : '新增'}
+            {isChild ? '子景點' : '行程點'}
+          </DialogTitle>
         </DialogHeader>
-        <div className="grid gap-3">
+        <div className="grid min-w-0 gap-3">
           <div className="grid gap-1">
+            <Label htmlFor="stop-parent">所屬景點</Label>
+            <select
+              id="stop-parent"
+              className="h-9 rounded-md border bg-background px-2 text-sm disabled:opacity-50"
+              value={parentId}
+              disabled={hasChildren}
+              onChange={(e) => setParentId(e.target.value)}
+            >
+              <option value="">無(頂層行程點)</option>
+              {parentOptions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            {hasChildren && (
+              <span className="text-xs text-muted-foreground">
+                底下已有子景點,不能再變成子景點。
+              </span>
+            )}
+          </div>
+          <div className="grid min-w-0 gap-1">
             <Label>地點搜尋</Label>
-            <PlaceSearch value={place} onSelect={pick} near={near} placeholder="輸入地名、店名" />
+            <PlaceSearch
+              value={place}
+              onSelect={pick}
+              near={searchNear}
+              placeholder={isChild ? '店名、設施名' : '輸入地名、店名'}
+            />
           </div>
           <div className="grid gap-1">
             <Label htmlFor="stop-name">名稱</Label>
             <Input id="stop-name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className={`grid gap-3 ${isChild ? 'grid-cols-2' : 'grid-cols-3'}`}>
             <div className="grid gap-1">
               <Label htmlFor="stop-kind">類型</Label>
               <select
@@ -93,15 +147,17 @@ export function StopForm({ open, onOpenChange, initial, near, onSubmit }: Props)
                 ))}
               </select>
             </div>
-            <div className="grid gap-1">
-              <Label htmlFor="stop-time">開始</Label>
-              <Input
-                id="stop-time"
-                type="time"
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-              />
-            </div>
+            {!isChild && (
+              <div className="grid gap-1">
+                <Label htmlFor="stop-time">開始</Label>
+                <Input
+                  id="stop-time"
+                  type="time"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value)}
+                />
+              </div>
+            )}
             <div className="grid gap-1">
               <Label htmlFor="stop-dur">停留(分)</Label>
               <Input
@@ -159,11 +215,12 @@ export function StopForm({ open, onOpenChange, initial, near, onSubmit }: Props)
                   lng: place?.lng,
                   address: place?.address,
                   placeId: place?.placeId,
-                  startTime: startTime || undefined,
+                  startTime: isChild ? undefined : startTime || undefined,
                   durationMin: durationMin ? Number(durationMin) : undefined,
                   url: url.trim() || undefined,
                   note: note.trim() || undefined,
                   isBackup,
+                  parentId: parentId || undefined,
                 })
               } finally {
                 setBusy(false)

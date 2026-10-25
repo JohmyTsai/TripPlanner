@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { displayNumbers, moveDown, moveStop, moveUp, renumber, sortStops } from './order'
+import {
+  childrenOf,
+  displayNumbers,
+  moveDown,
+  moveStop,
+  moveUp,
+  renumber,
+  siblingsOf,
+  sortStops,
+  topLevel,
+} from './order'
 import type { Stop } from './types'
 
 const mk = (id: string, order: number): Stop => ({
@@ -33,6 +43,16 @@ describe('order', () => {
   it('displayNumbers 備案不佔號', () => {
     const l = [mk('a', 0), { ...mk('b', 1), isBackup: true }, mk('c', 2)]
     expect(displayNumbers(l)).toEqual([1, null, 2])
+  })
+  it('topLevel / childrenOf / siblingsOf', () => {
+    const p = mk('p', 1)
+    const c1 = { ...mk('c1', 1), parentId: 'p' }
+    const c0 = { ...mk('c0', 0), parentId: 'p' }
+    const all = [c1, mk('a', 0), p, c0]
+    expect(ids(topLevel(all))).toEqual(['a', 'p'])
+    expect(ids(childrenOf(all, 'p'))).toEqual(['c0', 'c1'])
+    expect(ids(siblingsOf(all, c1))).toEqual(['c0', 'c1'])
+    expect(ids(siblingsOf(all, p))).toEqual(['a', 'p'])
   })
   it('displayNumbers 全備案', () => {
     expect(displayNumbers([{ ...mk('a', 0), isBackup: true }])).toEqual([null])

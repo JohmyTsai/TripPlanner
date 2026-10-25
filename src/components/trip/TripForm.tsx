@@ -45,7 +45,7 @@ export function TripForm({ open, onOpenChange, initial, onSubmit }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="overflow-x-hidden">
         <DialogHeader>
           <DialogTitle>{initial ? '編輯旅程' : '新旅程'}</DialogTitle>
         </DialogHeader>
@@ -75,7 +75,7 @@ export function TripForm({ open, onOpenChange, initial, onSubmit }: Props) {
               />
             </div>
           </div>
-          <div className="grid gap-1">
+          <div className="grid min-w-0 gap-1">
             <Label>目的地(搜尋偏向中心)</Label>
             <PlaceSearch value={destination} onSelect={setDest} placeholder="如:東京、Kyoto" />
           </div>

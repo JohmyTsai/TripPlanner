@@ -5,6 +5,21 @@ export function sortStops(stops: Stop[]): Stop[] {
   return [...stops].sort((a, b) => a.order - b.order)
 }
 
+/** 頂層 Stop(無父),已排序 */
+export function topLevel(stops: Stop[]): Stop[] {
+  return sortStops(stops.filter((s) => !s.parentId))
+}
+
+/** 某父的子景點,已排序 */
+export function childrenOf(stops: Stop[], parentId: string): Stop[] {
+  return sortStops(stops.filter((s) => s.parentId === parentId))
+}
+
+/** 同層兄弟:頂層 → 所有頂層;子層 → 同父 */
+export function siblingsOf(stops: Stop[], stop: Stop): Stop[] {
+  return stop.parentId ? childrenOf(stops, stop.parentId) : topLevel(stops)
+}
+
 /**
  * 顯示序號:正式 Stop 依序 1..n,備案為 null。
  * 回傳與輸入(已排序)等長的陣列。

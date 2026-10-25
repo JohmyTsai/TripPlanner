@@ -22,9 +22,16 @@ export function parseImport(json: string): TripExport {
   if (!Array.isArray(o.days) || !Array.isArray(o.stops)) throw new ImportError('缺少 days/stops')
   const dayIds = new Set(o.days.map((d) => d.id))
   for (const d of o.days) if (d.tripId !== o.trip.id) throw new ImportError('day.tripId 不一致')
+  const byId = new Map(o.stops.map((s) => [s.id, s]))
   for (const s of o.stops) {
     if (s.tripId !== o.trip.id) throw new ImportError('stop.tripId 不一致')
     if (!dayIds.has(s.dayId)) throw new ImportError(`stop ${s.name} 指向不存在的 day`)
+    if (s.parentId) {
+      const p = byId.get(s.parentId)
+      if (!p) throw new ImportError(`stop ${s.name} 指向不存在的父景點`)
+      if (p.parentId) throw new ImportError(`stop ${s.name} 的父景點本身是子景點(只允許一層)`)
+      if (p.dayId !== s.dayId) throw new ImportError(`stop ${s.name} 與父景點不同日`)
+    }
   }
   return o as TripExport
 }
@@ -41,11 +48,14 @@ export function remapIds(
     dayMap.set(d.id, id)
     return { ...d, id, tripId }
   })
+  const stopMap = new Map<string, string>()
+  for (const s of data.stops) stopMap.set(s.id, newId())
   const stops = data.stops.map((s) => ({
     ...s,
-    id: newId(),
+    id: stopMap.get(s.id)!,
     tripId,
     dayId: dayMap.get(s.dayId) ?? s.dayId,
+    parentId: s.parentId ? (stopMap.get(s.parentId) ?? s.parentId) : undefined,
   }))
   return { ...data, trip: { ...data.trip, id: tripId }, days, stops }
 }

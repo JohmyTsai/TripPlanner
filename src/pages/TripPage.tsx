@@ -9,6 +9,7 @@ import { TripForm } from '@/components/trip/TripForm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { repo } from '@/data/dexieRepository'
+import { childrenOf, topLevel } from '@/domain/order'
 import type { Stop } from '@/domain/types'
 
 export function TripPage() {
@@ -21,6 +22,7 @@ export function TripPage() {
   const [dayId, setDayId] = useState<string>('')
   const [stopOpen, setStopOpen] = useState(false)
   const [editing, setEditing] = useState<Stop | undefined>()
+  const [parentForNew, setParentForNew] = useState<string | undefined>()
   const [tripOpen, setTripOpen] = useState(false)
 
   useEffect(() => {
@@ -32,6 +34,8 @@ export function TripPage() {
 
   const day = days.find((d) => d.id === dayId)
   const dayStops = stops.filter((s) => s.dayId === dayId)
+  const parentOptions = topLevel(dayStops).filter((s) => s.id !== editing?.id)
+  const editingHasChildren = editing ? childrenOf(dayStops, editing.id).length > 0 : false
 
   const exportJson = async () => {
     const data = await repo.exportTrip(tripId)
@@ -48,6 +52,7 @@ export function TripPage() {
     else await repo.createStop({ ...v, dayId, tripId })
     setStopOpen(false)
     setEditing(undefined)
+    setParentForNew(undefined)
   }
 
   return (
@@ -126,14 +131,21 @@ export function TripPage() {
                 setEditing(s)
                 setStopOpen(true)
               }}
-              onDelete={async (s) => {
-                if (confirm(`刪除「${s.name}」?`)) await repo.deleteStop(s.id)
+              onDelete={async (s, childCount) => {
+                const extra = childCount > 0 ? `(含 ${childCount} 個子景點)` : ''
+                if (confirm(`刪除「${s.name}」${extra}?`)) await repo.deleteStop(s.id)
               }}
               onToggleBackup={(s) => repo.updateStop(s.id, { isBackup: !s.isBackup })}
+              onAddChild={(p) => {
+                setEditing(undefined)
+                setParentForNew(p.id)
+                setStopOpen(true)
+              }}
             />
             <Button
               onClick={() => {
                 setEditing(undefined)
+                setParentForNew(undefined)
                 setStopOpen(true)
               }}
             >
@@ -154,9 +166,15 @@ export function TripPage() {
         open={stopOpen}
         onOpenChange={(o) => {
           setStopOpen(o)
-          if (!o) setEditing(undefined)
+          if (!o) {
+            setEditing(undefined)
+            setParentForNew(undefined)
+          }
         }}
         initial={editing}
+        defaultParentId={parentForNew}
+        parentOptions={parentOptions}
+        hasChildren={editingHasChildren}
         near={trip.destination}
         onSubmit={submitStop}
       />

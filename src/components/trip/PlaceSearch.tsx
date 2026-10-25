@@ -44,8 +44,8 @@ export function PlaceSearch({ value, onSelect, near, placeholder }: Props) {
 
   if (value) {
     return (
-      <div className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
-        <span className="flex-1 truncate">
+      <div className="flex min-w-0 items-center gap-2 rounded-md border px-3 py-2 text-sm">
+        <span className="min-w-0 flex-1 truncate">
           <span className="font-medium">{value.name}</span>
           {value.address && <span className="ml-1 text-muted-foreground">{value.address}</span>}
         </span>

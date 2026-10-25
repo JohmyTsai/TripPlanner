@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { diffDays } from '@/domain/days'
-import { renumber, sortStops } from '@/domain/order'
+import { childrenOf, renumber, siblingsOf, sortStops } from '@/domain/order'
 import { buildExport, remapIds } from '@/domain/transfer'
 import type { Day, Stop, Trip, TripExport } from '@/domain/types'
 import type { TripRepository } from './repository'
@@ -16,6 +16,9 @@ export class TripDb extends Dexie {
       trips: 'id, updatedAt, deletedAt',
       days: 'id, tripId, [tripId+date]',
       stops: 'id, tripId, dayId, [dayId+order]',
+    })
+    this.version(2).stores({
+      stops: 'id, tripId, dayId, parentId, [dayId+order]',
     })
   }
 }
@@ -91,8 +94,26 @@ export class DexieTripRepository implements TripRepository {
       .toArray()
   }
 
+  /** 同層兄弟數(頂層或同父) */
+  private async siblingCount(dayId: string, parentId?: string) {
+    const all = await this.d.stops.where('dayId').equals(dayId).toArray()
+    return all.filter((s) => (s.parentId ?? undefined) === (parentId ?? undefined)).length
+  }
+
+  /** 重編同層兄弟 order */
+  private async renumberSiblings(dayId: string, parentId?: string) {
+    const all = await this.d.stops.where('dayId').equals(dayId).toArray()
+    const sib = parentId ? childrenOf(all, parentId) : sortStops(all.filter((s) => !s.parentId))
+    await this.d.stops.bulkPut(renumber(sib))
+  }
+
   async createStop(input: Omit<Stop, 'id' | 'order'>) {
-    const count = await this.d.stops.where('dayId').equals(input.dayId).count()
+    if (input.parentId) {
+      const p = await this.d.stops.get(input.parentId)
+      if (!p) throw new Error('父景點不存在')
+      if (p.parentId) throw new Error('子景點不能再有子景點')
+    }
+    const count = await this.siblingCount(input.dayId, input.parentId)
     const stop: Stop = { id: uid(), order: count, ...input }
     await this.d.stops.add(stop)
     await this.touch(input.tripId)
@@ -100,18 +121,35 @@ export class DexieTripRepository implements TripRepository {
   }
 
   async updateStop(id: string, patch: Partial<Omit<Stop, 'id'>>) {
-    await this.d.stops.update(id, patch)
-    const s = await this.d.stops.get(id)
-    if (s) await this.touch(s.tripId)
+    await this.d.transaction('rw', this.d.stops, this.d.trips, async () => {
+      const before = await this.d.stops.get(id)
+      if (!before) return
+      const parentChanged =
+        'parentId' in patch && (patch.parentId ?? undefined) !== (before.parentId ?? undefined)
+      if (parentChanged) {
+        if (patch.parentId) {
+          const p = await this.d.stops.get(patch.parentId)
+          if (!p || p.parentId) throw new Error('父景點無效')
+          const kids = await this.d.stops.where('parentId').equals(id).count()
+          if (kids > 0) throw new Error('已有子景點的行程點不能變成子景點')
+        }
+        const order = await this.siblingCount(before.dayId, patch.parentId)
+        await this.d.stops.update(id, { ...patch, order })
+        await this.renumberSiblings(before.dayId, before.parentId)
+      } else {
+        await this.d.stops.update(id, patch)
+      }
+      await this.touch(before.tripId)
+    })
   }
 
   async deleteStop(id: string) {
     const s = await this.d.stops.get(id)
     if (!s) return
     await this.d.transaction('rw', this.d.stops, this.d.trips, async () => {
-      await this.d.stops.delete(id)
-      const rest = renumber(sortStops(await this.listStopsOfDay(s.dayId)))
-      await this.d.stops.bulkPut(rest)
+      const kids = await this.d.stops.where('parentId').equals(id).primaryKeys()
+      await this.d.stops.bulkDelete([id, ...kids])
+      await this.renumberSiblings(s.dayId, s.parentId)
       await this.touch(s.tripId)
     })
   }
@@ -126,10 +164,14 @@ export class DexieTripRepository implements TripRepository {
     const s = await this.d.stops.get(stopId)
     if (!s || s.dayId === dayId) return
     await this.d.transaction('rw', this.d.stops, this.d.trips, async () => {
-      const count = await this.d.stops.where('dayId').equals(dayId).count()
-      await this.d.stops.update(stopId, { dayId, order: count })
-      const rest = renumber(sortStops(await this.listStopsOfDay(s.dayId)))
-      await this.d.stops.bulkPut(rest)
+      const all = await this.d.stops.where('dayId').equals(s.dayId).toArray()
+      const sib = siblingsOf(all, s)
+      // 子景點搬日 → 脫離父層成頂層
+      const count = await this.siblingCount(dayId, undefined)
+      await this.d.stops.update(stopId, { dayId, order: count, parentId: undefined })
+      const kids = childrenOf(all, stopId)
+      await this.d.stops.bulkPut(kids.map((k) => ({ ...k, dayId })))
+      await this.d.stops.bulkPut(renumber(sib.filter((x) => x.id !== stopId)))
       await this.touch(s.tripId)
     })
   }
