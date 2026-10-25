@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { moveDown, moveStop, moveUp, renumber, sortStops } from './order'
+import { displayNumbers, moveDown, moveStop, moveUp, renumber, sortStops } from './order'
 import type { Stop } from './types'
 
 const mk = (id: string, order: number): Stop => ({
@@ -30,4 +30,11 @@ describe('order', () => {
   it('moveUp 頂端不動', () => expect(ids(moveUp(list, 'a'))).toEqual(['a', 'b', 'c']))
   it('moveDown', () => expect(ids(moveDown(list, 'b'))).toEqual(['a', 'c', 'b']))
   it('moveDown 底端不動', () => expect(ids(moveDown(list, 'c'))).toEqual(['a', 'b', 'c']))
+  it('displayNumbers 備案不佔號', () => {
+    const l = [mk('a', 0), { ...mk('b', 1), isBackup: true }, mk('c', 2)]
+    expect(displayNumbers(l)).toEqual([1, null, 2])
+  })
+  it('displayNumbers 全備案', () => {
+    expect(displayNumbers([{ ...mk('a', 0), isBackup: true }])).toEqual([null])
+  })
 })

@@ -18,27 +18,31 @@ import { CSS } from '@dnd-kit/utilities'
 import {
   ArrowDown,
   ArrowUp,
+  Bookmark,
+  BookmarkCheck,
   ExternalLink,
   GripVertical,
   Navigation,
   Pencil,
   Trash2,
 } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { KindIcon } from '@/components/trip/kindIcon'
 import { Button } from '@/components/ui/button'
 import { googleMapsDirectionsUrl } from '@/domain/nav'
-import { moveDown, moveUp, renumber, sortStops } from '@/domain/order'
-import { STOP_KIND_LABEL, type Stop } from '@/domain/types'
+import { displayNumbers, moveDown, moveUp, renumber, sortStops } from '@/domain/order'
+import { STOP_KIND_LABEL, STOP_KIND_STYLE, type Stop } from '@/domain/types'
 
 interface Props {
   stops: Stop[]
   onReorder: (stops: Stop[]) => void
   onEdit: (s: Stop) => void
   onDelete: (s: Stop) => void
+  onToggleBackup: (s: Stop) => void
 }
 
-export function StopList({ stops, onReorder, onEdit, onDelete }: Props) {
+export function StopList({ stops, onReorder, onEdit, onDelete, onToggleBackup }: Props) {
   const sorted = sortStops(stops)
+  const numbers = displayNumbers(sorted)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -63,13 +67,14 @@ export function StopList({ stops, onReorder, onEdit, onDelete }: Props) {
             <Row
               key={s.id}
               stop={s}
-              index={i}
+              number={numbers[i]}
               isFirst={i === 0}
               isLast={i === sorted.length - 1}
               onUp={() => onReorder(moveUp(sorted, s.id))}
               onDown={() => onReorder(moveDown(sorted, s.id))}
               onEdit={() => onEdit(s)}
               onDelete={() => onDelete(s)}
+              onToggleBackup={() => onToggleBackup(s)}
             />
           ))}
         </ol>
@@ -80,27 +85,44 @@ export function StopList({ stops, onReorder, onEdit, onDelete }: Props) {
 
 interface RowProps {
   stop: Stop
-  index: number
+  number: number | null
   isFirst: boolean
   isLast: boolean
   onUp: () => void
   onDown: () => void
   onEdit: () => void
   onDelete: () => void
+  onToggleBackup: () => void
 }
 
-function Row({ stop, index, isFirst, isLast, onUp, onDown, onEdit, onDelete }: RowProps) {
+function Row({
+  stop,
+  number,
+  isFirst,
+  isLast,
+  onUp,
+  onDown,
+  onEdit,
+  onDelete,
+  onToggleBackup,
+}: RowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: stop.id,
   })
   const style = { transform: CSS.Transform.toString(transform), transition }
   const hasPos = stop.lat != null && stop.lng != null
+  const backup = !!stop.isBackup
+  const kindStyle = STOP_KIND_STYLE[stop.kind]
 
   return (
     <li
       ref={setNodeRef}
       style={style}
-      className={`flex gap-2 rounded-lg border bg-card p-3 ${isDragging ? 'opacity-60 shadow-lg' : ''}`}
+      className={[
+        'flex gap-2 rounded-lg border bg-card p-3',
+        isDragging ? 'opacity-60 shadow-lg' : '',
+        backup ? 'border-dashed opacity-60' : '',
+      ].join(' ')}
     >
       <button
         type="button"
@@ -111,13 +133,26 @@ function Row({ stop, index, isFirst, isLast, onUp, onDown, onEdit, onDelete }: R
       >
         <GripVertical className="size-5" />
       </button>
-      <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-teal-600 text-sm font-semibold text-white">
-        {index + 1}
+      <div
+        className={`flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white ${backup ? 'bg-gray-400' : kindStyle.circle}`}
+        title={backup ? '備案' : undefined}
+      >
+        {number ?? '備'}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{stop.name}</span>
-          <Badge variant="secondary">{STOP_KIND_LABEL[stop.kind]}</Badge>
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${kindStyle.badge}`}
+          >
+            <KindIcon kind={stop.kind} className="size-3" />
+            {STOP_KIND_LABEL[stop.kind]}
+          </span>
+          {backup && (
+            <span className="rounded-full border border-dashed px-2 py-0.5 text-xs text-muted-foreground">
+              備案
+            </span>
+          )}
           {stop.startTime && (
             <span className="text-sm text-muted-foreground">
               {stop.startTime}
@@ -180,6 +215,19 @@ function Row({ stop, index, isFirst, isLast, onUp, onDown, onEdit, onDelete }: R
           </Button>
         </div>
         <div className="flex gap-1">
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            onClick={onToggleBackup}
+            aria-label={backup ? '改為正式' : '改為備案'}
+            title={backup ? '改為正式' : '改為備案'}
+          >
+            {backup ? (
+              <BookmarkCheck className="size-4 text-teal-600" />
+            ) : (
+              <Bookmark className="size-4" />
+            )}
+          </Button>
           <Button size="icon-sm" variant="ghost" onClick={onEdit} aria-label="編輯">
             <Pencil className="size-4" />
           </Button>

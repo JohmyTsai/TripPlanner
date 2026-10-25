@@ -129,6 +129,7 @@ export function TripPage() {
               onDelete={async (s) => {
                 if (confirm(`刪除「${s.name}」?`)) await repo.deleteStop(s.id)
               }}
+              onToggleBackup={(s) => repo.updateStop(s.id, { isBackup: !s.isBackup })}
             />
             <Button
               onClick={() => {

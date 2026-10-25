@@ -5,6 +5,15 @@ export function sortStops(stops: Stop[]): Stop[] {
   return [...stops].sort((a, b) => a.order - b.order)
 }
 
+/**
+ * 顯示序號:正式 Stop 依序 1..n,備案為 null。
+ * 回傳與輸入(已排序)等長的陣列。
+ */
+export function displayNumbers(sorted: Stop[]): (number | null)[] {
+  let n = 0
+  return sorted.map((s) => (s.isBackup ? null : ++n))
+}
+
 /** 把 stops 的 order 重新編成 0..n-1 */
 export function renumber(stops: Stop[]): Stop[] {
   return stops.map((s, i) => (s.order === i ? s : { ...s, order: i }))

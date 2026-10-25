@@ -9,6 +9,25 @@ export const STOP_KIND_LABEL: Record<StopKind, string> = {
   other: '其他',
 }
 
+/** 各類型配色:hex 給地圖 pin,Tailwind class 給列表 */
+export interface StopKindStyle {
+  hex: string
+  /** 序號圓圈 */
+  circle: string
+  /** Badge */
+  badge: string
+}
+
+export const STOP_KIND_STYLE: Record<StopKind, StopKindStyle> = {
+  sight: { hex: '#0d9488', circle: 'bg-teal-600', badge: 'bg-teal-100 text-teal-800' },
+  food: { hex: '#ea580c', circle: 'bg-orange-600', badge: 'bg-orange-100 text-orange-800' },
+  lodging: { hex: '#7c3aed', circle: 'bg-violet-600', badge: 'bg-violet-100 text-violet-800' },
+  transit: { hex: '#475569', circle: 'bg-slate-600', badge: 'bg-slate-100 text-slate-800' },
+  other: { hex: '#6b7280', circle: 'bg-gray-500', badge: 'bg-gray-100 text-gray-800' },
+}
+
+export const STOP_KINDS = Object.keys(STOP_KIND_LABEL) as StopKind[]
+
 export interface LatLng {
   lat: number
   lng: number
@@ -67,6 +86,8 @@ export interface Stop {
   note?: string
   /** 同日內排序,0 起 */
   order: number
+  /** 備案:不佔正式序號、地圖不連線、淡化顯示。缺值視為 false */
+  isBackup?: boolean
 }
 
 /** 匯出/匯入格式 */

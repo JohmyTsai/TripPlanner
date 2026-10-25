@@ -11,7 +11,14 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { STOP_KIND_LABEL, type LatLng, type Place, type Stop, type StopKind } from '@/domain/types'
+import {
+  STOP_KINDS,
+  STOP_KIND_LABEL,
+  type LatLng,
+  type Place,
+  type Stop,
+  type StopKind,
+} from '@/domain/types'
 
 export type StopFormValue = Omit<Stop, 'id' | 'dayId' | 'tripId' | 'order'>
 
@@ -31,6 +38,7 @@ export function StopForm({ open, onOpenChange, initial, near, onSubmit }: Props)
   const [durationMin, setDuration] = useState('')
   const [url, setUrl] = useState('')
   const [note, setNote] = useState('')
+  const [isBackup, setBackup] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -46,6 +54,7 @@ export function StopForm({ open, onOpenChange, initial, near, onSubmit }: Props)
     setDuration(initial?.durationMin?.toString() ?? '')
     setUrl(initial?.url ?? '')
     setNote(initial?.note ?? '')
+    setBackup(initial?.isBackup ?? false)
   }, [open, initial])
 
   const pick = (p: Place | undefined) => {
@@ -77,7 +86,7 @@ export function StopForm({ open, onOpenChange, initial, near, onSubmit }: Props)
                 value={kind}
                 onChange={(e) => setKind(e.target.value as StopKind)}
               >
-                {(Object.keys(STOP_KIND_LABEL) as StopKind[]).map((k) => (
+                {STOP_KINDS.map((k) => (
                   <option key={k} value={k}>
                     {STOP_KIND_LABEL[k]}
                   </option>
@@ -124,6 +133,15 @@ export function StopForm({ open, onOpenChange, initial, near, onSubmit }: Props)
               onChange={(e) => setNote(e.target.value)}
             />
           </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-4 accent-teal-600"
+              checked={isBackup}
+              onChange={(e) => setBackup(e.target.checked)}
+            />
+            備案(候補,不佔正式序號)
+          </label>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -145,6 +163,7 @@ export function StopForm({ open, onOpenChange, initial, near, onSubmit }: Props)
                   durationMin: durationMin ? Number(durationMin) : undefined,
                   url: url.trim() || undefined,
                   note: note.trim() || undefined,
+                  isBackup,
                 })
               } finally {
                 setBusy(false)
