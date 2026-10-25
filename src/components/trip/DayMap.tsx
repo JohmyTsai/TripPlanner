@@ -1,5 +1,6 @@
 import L from 'leaflet'
-import { useEffect } from 'react'
+import { Bookmark, BookmarkCheck } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet'
 import { KIND_SVG_PATH } from '@/components/trip/kindIcon'
 import type { Collapsed } from '@/components/trip/useCollapsed'
@@ -69,6 +70,64 @@ function FitBounds({ points }: { points: LatLng[] }) {
     map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng])), { padding: [32, 32] })
   }, [map, points])
   return null
+}
+
+const SHOW_BACKUP_KEY = 'tp.showBackup'
+
+/** 地圖是否顯示備案 pin;預設顯示,存 localStorage */
+function useShowBackup() {
+  const [show, setShow] = useState(() => {
+    try {
+      return localStorage.getItem(SHOW_BACKUP_KEY) !== '0'
+    } catch {
+      return true
+    }
+  })
+  const toggle = () =>
+    setShow((v) => {
+      try {
+        localStorage.setItem(SHOW_BACKUP_KEY, v ? '0' : '1')
+      } catch {
+        /* ignore */
+      }
+      return !v
+    })
+  return { show, toggle }
+}
+
+/** 地圖右上角「備案顯示/隱藏」切換鍵 */
+function BackupToggle({
+  show,
+  count,
+  onToggle,
+}: {
+  show: boolean
+  count: number
+  onToggle: () => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (ref.current) L.DomEvent.disableClickPropagation(ref.current)
+  }, [])
+  return (
+    <div ref={ref} className="leaflet-top leaflet-right">
+      <div className="leaflet-control leaflet-bar !border-0 shadow">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-pressed={show}
+          title={show ? '隱藏備案' : '顯示備案'}
+          className={[
+            'flex h-8 items-center gap-1 rounded-sm bg-white px-2 text-xs font-medium',
+            show ? 'text-teal-700' : 'text-gray-400 line-through',
+          ].join(' ')}
+        >
+          {show ? <BookmarkCheck className="size-3.5" /> : <Bookmark className="size-3.5" />}
+          備案 {count}
+        </button>
+      </div>
+    </div>
+  )
 }
 
 const hasPos = (s: Stop) => s.lat != null && s.lng != null
@@ -142,11 +201,14 @@ function ParentMarker({ g, onToggle }: { g: ParentGroup; onToggle: () => void })
  * 子景點與父同時顯示,父→子畫淺灰輻條;父可收合子景點(角標顯示數量)。
  */
 export function DayMap({ stops, fallbackCenter, collapsed, className }: Props) {
+  const { show: showBackup, toggle: toggleBackup } = useShowBackup()
+  const backupCount = stops.filter((s) => s.isBackup && hasPos(s)).length
   const top = topLevel(stops)
   const numbers = displayNumbers(top)
   const groups: ParentGroup[] = []
   top.forEach((s, i) => {
     if (!hasPos(s)) return
+    if (s.isBackup && !showBackup) return
     const label = numbers[i] === null ? '備' : String(numbers[i])
     groups.push({
       s,
@@ -157,7 +219,11 @@ export function DayMap({ stops, fallbackCenter, collapsed, className }: Props) {
     })
   })
   const visibleKids = groups.flatMap((g) =>
-    g.hidden ? [] : g.kids.filter((k) => hasPos(k.s)).map((k) => ({ ...k, parent: g.s })),
+    g.hidden
+      ? []
+      : g.kids
+          .filter((k) => hasPos(k.s) && (showBackup || !k.s.isBackup))
+          .map((k) => ({ ...k, parent: g.s })),
   )
   const allPoints = [...groups.map((g) => g.s), ...visibleKids.map((k) => k.s)].map((s) => ({
     lat: s.lat!,
@@ -210,6 +276,9 @@ export function DayMap({ stops, fallbackCenter, collapsed, className }: Props) {
         <ParentMarker key={g.s.id} g={g} onToggle={() => collapsed.toggle(g.s.id)} />
       ))}
       <FitBounds points={allPoints} />
+      {backupCount > 0 && (
+        <BackupToggle show={showBackup} count={backupCount} onToggle={toggleBackup} />
+      )}
     </MapContainer>
   )
 }
