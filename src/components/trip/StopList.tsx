@@ -24,6 +24,7 @@ import {
   ChevronRight,
   ExternalLink,
   GripVertical,
+  MapPin,
   Navigation,
   Pencil,
   Plus,
@@ -33,7 +34,7 @@ import type { ReactNode } from 'react'
 import { KindIcon } from '@/components/trip/kindIcon'
 import type { Collapsed } from '@/components/trip/useCollapsed'
 import { Button } from '@/components/ui/button'
-import { googleMapsDirectionsUrl } from '@/domain/nav'
+import { googleMapsDirectionsUrl, googleMapsPlaceUrl } from '@/domain/nav'
 import { childrenOf, displayLabels, moveDown, moveUp, renumber, topLevel } from '@/domain/order'
 import { STOP_KIND_LABEL, STOP_KIND_STYLE, type Stop } from '@/domain/types'
 
@@ -244,7 +245,19 @@ function Row({
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={small ? 'text-sm font-medium' : 'font-medium'}>{stop.name}</span>
+            <a
+              href={googleMapsPlaceUrl(stop)}
+              target="_blank"
+              rel="noreferrer"
+              className={[
+                'inline-flex items-center gap-1 underline-offset-2 hover:underline',
+                small ? 'text-sm font-medium' : 'font-medium',
+              ].join(' ')}
+              title="在 Google Maps 開啟"
+            >
+              {stop.name}
+              <MapPin className="size-3.5 shrink-0 text-muted-foreground" />
+            </a>
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${kindStyle.badge}`}
             >

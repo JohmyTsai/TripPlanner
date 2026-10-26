@@ -3,6 +3,7 @@ import { Bookmark, BookmarkCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet'
 import type { Collapsed } from '@/components/trip/useCollapsed'
+import { googleMapsPlaceUrl } from '@/domain/nav'
 import { childrenOf, displayLabels, topLevel } from '@/domain/order'
 import { STOP_KIND_LABEL, STOP_KIND_STYLE, type LatLng, type Stop } from '@/domain/types'
 
@@ -153,7 +154,10 @@ function ParentMarker({ g, onToggle }: { g: ParentGroup; onToggle: () => void })
     >
       <Popup>
         <strong>
-          {g.label} {g.s.name}
+          {g.label}{' '}
+          <a href={googleMapsPlaceUrl(g.s)} target="_blank" rel="noreferrer">
+            {g.s.name}
+          </a>
         </strong>
         <div>
           {STOP_KIND_LABEL[g.s.kind]}
@@ -256,7 +260,10 @@ export function DayMap({ stops, fallbackCenter, collapsed, className }: Props) {
         >
           <Popup>
             <strong>
-              {k.label} {k.s.name}
+              {k.label}{' '}
+              <a href={googleMapsPlaceUrl(k.s)} target="_blank" rel="noreferrer">
+                {k.s.name}
+              </a>
             </strong>
             <div>
               {STOP_KIND_LABEL[k.s.kind]}
