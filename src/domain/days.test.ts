@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diffDays, enumerateDates } from './days'
+import { dayLabel, diffDays, enumerateDates } from './days'
 import type { Day, Stop } from './types'
 
 const day = (id: string, date: string): Day => ({ id, tripId: 't', date })
@@ -10,6 +10,13 @@ const stop = (dayId: string): Stop => ({
   name: 'x',
   kind: 'sight',
   order: 0,
+})
+
+describe('dayLabel', () => {
+  it('帶星期', () => {
+    expect(dayLabel('2026-12-11', 0)).toBe('D1 12-11(五)')
+    expect(dayLabel('2026-12-13', 2)).toBe('D3 12-13(日)')
+  })
 })
 
 describe('enumerateDates', () => {

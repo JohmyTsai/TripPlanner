@@ -3,6 +3,13 @@ import type { Day, Stop } from './types'
 
 export const DATE_FMT = 'yyyy-MM-dd'
 
+const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六']
+
+/** 分頁用短標籤:D1 12-11(五) */
+export function dayLabel(date: string, index: number): string {
+  return `D${index + 1} ${date.slice(5)}(${WEEKDAYS[parseISO(date).getDay()]})`
+}
+
 /** 起訖日(含)展開成日期字串陣列 */
 export function enumerateDates(startDate: string, endDate: string): string[] {
   const start = parseISO(startDate)

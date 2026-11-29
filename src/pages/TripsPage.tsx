@@ -1,29 +1,54 @@
-import { useLiveQuery } from 'dexie-react-hooks'
-import { Plus, Upload } from 'lucide-react'
+import { ClipboardPaste, Plus, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { TripForm } from '@/components/trip/TripForm'
+import { useDialogs } from '@/components/Dialogs'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { repo } from '@/data/dexieRepository'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Textarea } from '@/components/ui/textarea'
+import { repo, useTrips } from '@/data'
 import { ImportError, parseImport } from '@/domain/transfer'
 
 export function TripsPage() {
-  const trips = useLiveQuery(() => repo.listTrips(), [])
+  const trips = useTrips()
   const [open, setOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const nav = useNavigate()
+  const dialogs = useDialogs()
+
+  const [pasteOpen, setPasteOpen] = useState(false)
+  const [pasteText, setPasteText] = useState('')
+
+  /** 匯入一段 JSON;成功回傳 true */
+  const importJson = async (json: string) => {
+    try {
+      const t = await repo.importTrip(parseImport(json))
+      nav(`/trip/${t.id}`)
+      return true
+    } catch (e) {
+      await dialogs.notify(e instanceof ImportError ? `匯入失敗:${e.message}` : '匯入失敗')
+      return false
+    }
+  }
 
   const onImport = async (f: File | undefined) => {
     if (!f) return
-    try {
-      const data = parseImport(await f.text())
-      const t = await repo.importTrip(data)
-      nav(`/trip/${t.id}`)
-    } catch (e) {
-      alert(e instanceof ImportError ? `匯入失敗:${e.message}` : '匯入失敗')
-    } finally {
-      if (fileRef.current) fileRef.current.value = ''
+    await importJson(await f.text())
+    if (fileRef.current) fileRef.current.value = ''
+  }
+
+  const onPasteImport = async () => {
+    if (await importJson(pasteText)) {
+      setPasteOpen(false)
+      setPasteText('')
     }
   }
 
@@ -41,6 +66,9 @@ export function TripsPage() {
           />
           <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
             <Upload className="size-4" /> 匯入
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setPasteOpen(true)}>
+            <ClipboardPaste className="size-4" /> 貼上匯入
           </Button>
           <Button size="sm" onClick={() => setOpen(true)}>
             <Plus className="size-4" /> 新旅程
@@ -69,6 +97,31 @@ export function TripsPage() {
           ))}
         </ul>
       )}
+
+      <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>貼上匯入</DialogTitle>
+            <DialogDescription>貼上從「匯出」得到的 JSON 內容。</DialogDescription>
+          </DialogHeader>
+          <Textarea
+            id="paste-import"
+            aria-label="匯入 JSON"
+            className="h-48 font-mono text-xs"
+            value={pasteText}
+            onChange={(e) => setPasteText(e.target.value)}
+            placeholder='{"version":1, ...}'
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPasteOpen(false)}>
+              取消
+            </Button>
+            <Button disabled={!pasteText.trim()} onClick={onPasteImport}>
+              匯入
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <TripForm
         open={open}

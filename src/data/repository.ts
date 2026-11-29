@@ -1,4 +1,5 @@
-import type { Day, Stop, Trip, TripExport } from '@/domain/types'
+import type { NoteInput, NotePatch } from '@/domain/tripDoc'
+import type { Day, Note, Stop, Trip, TripExport } from '@/domain/types'
 
 /**
  * 資料存取介面。
@@ -35,6 +36,13 @@ export interface TripRepository {
   reorderStops(stops: Stop[]): Promise<void>
   /** 搬到另一天,放最後 */
   moveStopToDay(stopId: string, dayId: string): Promise<void>
+
+  // Note(記事:待買 / 注意事項)
+  listNotes(tripId: string): Promise<Note[]>
+  createNote(input: NoteInput): Promise<Note>
+  updateNote(id: string, patch: NotePatch): Promise<void>
+  /** 硬刪 */
+  deleteNote(id: string): Promise<void>
 
   // 匯出/匯入
   exportTrip(tripId: string): Promise<TripExport>

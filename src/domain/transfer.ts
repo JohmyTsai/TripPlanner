@@ -1,7 +1,12 @@
-import type { Day, Stop, Trip, TripExport } from './types'
+import type { Day, Note, Stop, Trip, TripExport } from './types'
 
-export function buildExport(trip: Trip, days: Day[], stops: Stop[]): TripExport {
-  return { version: 1, exportedAt: new Date().toISOString(), trip, days, stops }
+export function buildExport(
+  trip: Trip,
+  days: Day[],
+  stops: Stop[],
+  notes: Note[] = [],
+): TripExport {
+  return { version: 1, exportedAt: new Date().toISOString(), trip, days, stops, notes }
 }
 
 export class ImportError extends Error {}
@@ -33,6 +38,15 @@ export function parseImport(json: string): TripExport {
       if (p.dayId !== s.dayId) throw new ImportError(`stop ${s.name} 與父景點不同日`)
     }
   }
+  if (o.notes !== undefined) {
+    if (!Array.isArray(o.notes)) throw new ImportError('notes 格式錯誤')
+    for (const n of o.notes) {
+      if (!n || typeof n.text !== 'string' || (n.kind !== 'buy' && n.kind !== 'memo'))
+        throw new ImportError('note 格式錯誤')
+      if (n.tripId !== o.trip.id) throw new ImportError('note.tripId 不一致')
+      if (n.dayId && !dayIds.has(n.dayId)) throw new ImportError(`記事 ${n.text} 指向不存在的 day`)
+    }
+  }
   return o as TripExport
 }
 
@@ -57,5 +71,11 @@ export function remapIds(
     dayId: dayMap.get(s.dayId) ?? s.dayId,
     parentId: s.parentId ? (stopMap.get(s.parentId) ?? s.parentId) : undefined,
   }))
-  return { ...data, trip: { ...data.trip, id: tripId }, days, stops }
+  const notes = (data.notes ?? []).map((n) => ({
+    ...n,
+    id: newId(),
+    tripId,
+    dayId: n.dayId ? dayMap.get(n.dayId) : undefined,
+  }))
+  return { ...data, trip: { ...data.trip, id: tripId }, days, stops, notes }
 }

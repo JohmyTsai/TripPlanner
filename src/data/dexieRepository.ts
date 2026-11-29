@@ -2,13 +2,15 @@ import Dexie, { type EntityTable } from 'dexie'
 import { diffDays } from '@/domain/days'
 import { childrenOf, renumber, siblingsOf, sortStops } from '@/domain/order'
 import { buildExport, remapIds } from '@/domain/transfer'
-import type { Day, Stop, Trip, TripExport } from '@/domain/types'
+import type { NoteInput, NotePatch } from '@/domain/tripDoc'
+import type { Day, Note, Stop, Trip, TripExport } from '@/domain/types'
 import type { TripRepository } from './repository'
 
 export class TripDb extends Dexie {
   trips!: EntityTable<Trip, 'id'>
   days!: EntityTable<Day, 'id'>
   stops!: EntityTable<Stop, 'id'>
+  notes!: EntityTable<Note, 'id'>
 
   constructor(name = 'tripplanner') {
     super(name)
@@ -19,6 +21,9 @@ export class TripDb extends Dexie {
     })
     this.version(2).stores({
       stops: 'id, tripId, dayId, parentId, [dayId+order]',
+    })
+    this.version(3).stores({
+      notes: 'id, tripId',
     })
   }
 }
@@ -48,10 +53,14 @@ export class DexieTripRepository implements TripRepository {
   ) {
     const t = now()
     const trip: Trip = { id: uid(), owner: 'local', createdAt: t, updatedAt: t, ...input }
-    await this.d.transaction('rw', this.d.trips, this.d.days, this.d.stops, async () => {
-      await this.d.trips.add(trip)
-      await this.syncDays(trip.id, trip.startDate, trip.endDate)
-    })
+    await this.d.transaction(
+      'rw',
+      [this.d.trips, this.d.days, this.d.stops, this.d.notes],
+      async () => {
+        await this.d.trips.add(trip)
+        await this.syncDays(trip.id, trip.startDate, trip.endDate)
+      },
+    )
     return trip
   }
 
@@ -72,13 +81,23 @@ export class DexieTripRepository implements TripRepository {
   }
 
   async syncDays(tripId: string, startDate: string, endDate: string) {
-    return this.d.transaction('rw', this.d.days, this.d.stops, async () => {
+    return this.d.transaction('rw', this.d.days, this.d.stops, this.d.notes, async () => {
       const existing = await this.listDays(tripId)
       const stops = await this.d.stops.where('tripId').equals(tripId).toArray()
       const { toAdd, toRemove, blocked } = diffDays(existing, startDate, endDate, stops)
       if (blocked.length) return blocked
       await this.d.days.bulkAdd(toAdd.map((date) => ({ id: uid(), tripId, date })))
       await this.d.days.bulkDelete(toRemove.map((d) => d.id))
+      // 被刪掉的日子上的記事:保留,改成不限日
+      const gone = new Set(toRemove.map((d) => d.id))
+      if (gone.size)
+        await this.d.notes
+          .where('tripId')
+          .equals(tripId)
+          .filter((n) => !!n.dayId && gone.has(n.dayId))
+          .modify((n) => {
+            delete n.dayId
+          })
       return []
     })
   }
@@ -176,11 +195,50 @@ export class DexieTripRepository implements TripRepository {
     })
   }
 
+  async listNotes(tripId: string) {
+    return this.d.notes.where('tripId').equals(tripId).toArray()
+  }
+
+  async createNote(input: NoteInput) {
+    return this.d.transaction('rw', this.d.notes, this.d.trips, async () => {
+      const all = await this.listNotes(input.tripId)
+      const order = all
+        .filter((n) => n.kind === input.kind)
+        .reduce((m, n) => Math.max(m, n.order + 1), 0)
+      const note: Note = { id: uid(), order, ...input }
+      await this.d.notes.add(note)
+      await this.touch(input.tripId)
+      return note
+    })
+  }
+
+  async updateNote(id: string, patch: NotePatch) {
+    await this.d.transaction('rw', this.d.notes, this.d.trips, async () => {
+      const n = await this.d.notes.get(id)
+      if (!n) return
+      await this.d.notes.update(id, patch)
+      await this.touch(n.tripId)
+    })
+  }
+
+  async deleteNote(id: string) {
+    await this.d.transaction('rw', this.d.notes, this.d.trips, async () => {
+      const n = await this.d.notes.get(id)
+      if (!n) return
+      await this.d.notes.delete(id)
+      await this.touch(n.tripId)
+    })
+  }
+
   async exportTrip(tripId: string) {
     const trip = await this.d.trips.get(tripId)
     if (!trip) throw new Error('trip not found')
-    const [days, stops] = await Promise.all([this.listDays(tripId), this.listStops(tripId)])
-    return buildExport(trip, days, stops)
+    const [days, stops, notes] = await Promise.all([
+      this.listDays(tripId),
+      this.listStops(tripId),
+      this.listNotes(tripId),
+    ])
+    return buildExport(trip, days, stops, notes)
   }
 
   async importTrip(data: TripExport) {
@@ -193,11 +251,16 @@ export class DexieTripRepository implements TripRepository {
       updatedAt: t,
       deletedAt: undefined,
     }
-    await this.d.transaction('rw', this.d.trips, this.d.days, this.d.stops, async () => {
-      await this.d.trips.add(trip)
-      await this.d.days.bulkAdd(r.days)
-      await this.d.stops.bulkAdd(r.stops)
-    })
+    await this.d.transaction(
+      'rw',
+      [this.d.trips, this.d.days, this.d.stops, this.d.notes],
+      async () => {
+        await this.d.trips.add(trip)
+        await this.d.days.bulkAdd(r.days)
+        await this.d.stops.bulkAdd(r.stops)
+        await this.d.notes.bulkAdd(r.notes ?? [])
+      },
+    )
     return trip
   }
 
@@ -205,5 +268,3 @@ export class DexieTripRepository implements TripRepository {
     return this.d.trips.update(tripId, { updatedAt: now() })
   }
 }
-
-export const repo: TripRepository = new DexieTripRepository()

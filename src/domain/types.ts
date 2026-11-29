@@ -92,6 +92,23 @@ export interface Stop {
   parentId?: string
 }
 
+/** 記事類型:待買 / 注意事項 */
+export type NoteKind = 'buy' | 'memo'
+
+/** 旅程記事:屬整趟旅程,可選擇掛在某一天 */
+export interface Note {
+  id: string
+  tripId: string
+  kind: NoteKind
+  text: string
+  /** 只有待買用:已買。缺值視為 false */
+  done?: boolean
+  /** 指定第幾天;缺值 = 不限 */
+  dayId?: string
+  /** 同類型內排序,0 起 */
+  order: number
+}
+
 /** 匯出/匯入格式 */
 export interface TripExport {
   version: 1
@@ -99,4 +116,6 @@ export interface TripExport {
   trip: Trip
   days: Day[]
   stops: Stop[]
+  /** 舊版匯出檔沒有 */
+  notes?: Note[]
 }
